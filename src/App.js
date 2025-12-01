@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   Container,
   Typography,
@@ -15,7 +15,8 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const ACCESS_KEY = "kkwQXZsJBxkLODMSnDgsBTFbRR1yKaTIq1BDU6j0_gY";
 
-  const getImages = async () => {
+  // Make getImages stable and depend on page
+  const getImages = useCallback(async () => {
     try {
       setLoading(true);
       const res = await fetch(
@@ -28,26 +29,28 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page]); // ← page is now properly declared as dependency
 
+  // First effect: load images when page changes
   useEffect(() => {
     getImages();
-  }, [page]);
+  }, [getImages]); // ← now depends on the stable getImages
 
+  // Second effect: infinite scroll
   useEffect(() => {
     const handleScroll = () => {
       if (
         window.innerHeight + window.scrollY >=
-        document.body.offsetHeight - 200
+          document.body.offsetHeight - 200 &&
+        !loading
       ) {
-        setPage(page + 1);
-        getImages();
+        setPage((prev) => prev + 1); // ← use functional update (even better)
       }
     };
 
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [loading]);
+  }, [loading]); // ← loading is correct here
 
   return (
     <Container sx={{ py: 8 }}>
@@ -67,7 +70,6 @@ export default function App() {
         Unsplash Infinite Scrolling
       </Typography>
 
-      {/* Perfect Pinterest-style Masonry */}
       <ImageList variant="masonry" cols={4} gap={16}>
         {photos.map((p) => (
           <ImageListItem
@@ -102,7 +104,6 @@ export default function App() {
         ))}
       </ImageList>
 
-      {/* Loading */}
       {loading && (
         <Box sx={{ textAlign: "center", py: 6 }}>
           <CircularProgress size={60} thickness={5} />
